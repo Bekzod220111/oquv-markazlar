@@ -33,8 +33,7 @@ class Course(models.Model):
     name = models.CharField(max_length=200)
     alternative_names = models.TextField(blank=True)
     centers = models.ManyToManyField(Center, related_name="courses")
-    price_min = models.PositiveIntegerField(null=True, blank=True)
-    price_max = models.PositiveIntegerField(null=True, blank=True)
+    price = models.PositiveIntegerField(null=True, blank=True, help_text="Kurs narxi (so'm)")
     description = models.TextField(blank=True)
     duration = models.CharField(max_length=100, blank=True)
 

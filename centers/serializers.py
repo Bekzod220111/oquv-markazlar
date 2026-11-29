@@ -5,7 +5,7 @@ from .models import Center, Course, CenterImage, Review
 class CourseSerializer(serializers.ModelSerializer):
     class Meta:
         model = Course
-        fields = ["id", "name", "alternative_names", "price_min", "price_max", "description", "duration"]
+        fields = ["id", "name", "alternative_names", "price", "description", "duration"]
 
 
 class CenterImageSerializer(serializers.ModelSerializer):

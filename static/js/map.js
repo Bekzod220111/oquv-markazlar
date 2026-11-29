@@ -33,6 +33,7 @@
   function priceText(center) {
     var min = center.price_min != null ? center.price_min : center.price_monthly;
     var max = center.price_max != null ? center.price_max : center.price_monthly;
+    if (min != null && max != null && min === max) return fullPrice(min) + " UZS";
     if (min != null && max != null) return fullPrice(min) + " - " + fullPrice(max) + " UZS";
     if (min != null) return fullPrice(min) + " UZS";
     return "Narx ko'rsatilmagan";
@@ -49,12 +50,7 @@
   }
 
   function coursePrice(course) {
-    var min = course.price_min;
-    var max = course.price_max;
-    if (min != null && max != null) return fullPrice(min) + " - " + fullPrice(max) + " UZS";
-    if (min != null) return fullPrice(min) + " UZS";
-    if (max != null) return fullPrice(max) + " UZS";
-    return "";
+    return course.price != null ? fullPrice(course.price) + " UZS" : "";
   }
 
   function renderCenterSheet(center) {

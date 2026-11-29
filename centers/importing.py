@@ -62,13 +62,10 @@ def validate_row(row):
     elif not (LAT_RANGE[0] <= lat <= LAT_RANGE[1] and LON_RANGE[0] <= lon <= LON_RANGE[1]):
         errors.append(f"coordinates {lat}, {lon} are outside Uzbekistan (lat/lon swapped?)")
 
-    pmin, pmax = parse_int(row.get("price_min")), parse_int(row.get("price_max"))
-    if pmin is None and pmax is not None:
-        pmin = pmax
-    if pmax is None and pmin is not None:
-        pmax = pmin
-    if pmin is not None and pmax is not None and pmin > pmax:
-        errors.append("price_min is greater than price_max")
+    # "price" - kursning bitta narxi (eski fayllar uchun price_min ham qabul qilinadi)
+    price = parse_int(row.get("price"))
+    if price is None:
+        price = parse_int(row.get("price_min"))
 
     website = row.get("website", "")
     if website and not re.match(r"^https?://", website, re.IGNORECASE):
@@ -81,7 +78,7 @@ def validate_row(row):
         "instagram": row.get("instagram", ""), "telegram": row.get("telegram", ""),
         "working_hours": row.get("working_hours", ""), "description": row.get("description", ""),
         "course": course,
-        "price_min": pmin, "price_max": pmax, "duration": row.get("duration", ""),
+        "price": price, "duration": row.get("duration", ""),
         "images": parse_images(row.get("images", "")),
     }
     return data, errors

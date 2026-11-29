@@ -72,8 +72,8 @@ def save_row(d, images_dir=None, dry_run=False):
         if course is None:
             course = Course.objects.create(name=d["course"])
             course.centers.add(center)
-        if d["price_min"] is not None:
-            course.price_min, course.price_max = d["price_min"], d["price_max"]
+        if d["price"] is not None:
+            course.price = d["price"]
         if d["duration"]:
             course.duration = d["duration"]
         course.save()

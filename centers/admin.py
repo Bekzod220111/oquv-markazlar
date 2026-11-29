@@ -29,6 +29,6 @@ class CenterAdmin(admin.ModelAdmin):
 
 @admin.register(Course)
 class CourseAdmin(admin.ModelAdmin):
-    list_display = ("name", "price_min", "price_max")
+    list_display = ("name", "price")
     search_fields = ("name", "alternative_names")
     filter_horizontal = ("centers",)

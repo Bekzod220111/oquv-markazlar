@@ -21,11 +21,11 @@ class ImportHelperTests(unittest.TestCase):
 
     def test_valid_row(self):
         row = {"name": "A", "address": "B", "coordinates": "41.3, 69.2", "website": "a.uz",
-               "course": "IELTS", "price_min": "500000"}
+               "course": "IELTS", "price": "500 000"}
         data, errors = validate_row(row)
         self.assertEqual(errors, [])
         self.assertEqual(data["website"], "https://a.uz")
-        self.assertEqual((data["price_min"], data["price_max"]), (500000, 500000))
+        self.assertEqual(data["price"], 500000)
         self.assertEqual(data["course"], "IELTS")
 
     def test_errors(self):
@@ -33,9 +33,7 @@ class ImportHelperTests(unittest.TestCase):
         self.assertEqual(len(e), 3)
         _, e = validate_row({"name": "A", "address": "B", "coordinates": "69.2, 41.3"})  # swapped
         self.assertTrue(any("outside Uzbekistan" in x for x in e))
-        _, e = validate_row({"name": "A", "address": "B", "coordinates": "41.3, 69.2",
-                             "price_min": "900", "price_max": "100"})
-        self.assertTrue(any("greater" in x for x in e))
+
 
 
 if __name__ == "__main__":

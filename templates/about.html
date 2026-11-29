@@ -191,9 +191,9 @@
                 <div class="font-headline-sm text-headline-sm font-bold">{{ course.name }}</div>
                 {% if course.duration %}<div class="font-body-sm text-body-sm text-on-surface-variant">{{ course.duration }}</div>{% endif %}
               </div>
-              {% if course.price_min or course.price_max %}
+              {% if course.price %}
                 <div class="text-right shrink-0 font-label-md text-label-md font-bold">
-                  {% if course.price_min %}{{ course.price_min }}{% endif %}{% if course.price_min and course.price_max %} – {% endif %}{% if course.price_max %}{{ course.price_max }}{% endif %}
+                  {{ course.price }}
                   <span class="block font-label-sm text-label-sm text-on-surface-variant">UZS</span>
                 </div>
               {% endif %}

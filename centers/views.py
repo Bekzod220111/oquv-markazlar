@@ -60,16 +60,16 @@ def annotated_centers(course_filter=None):
     max_sources = [F("_cmax"), F("price_max"), F("price_monthly")]
     if course_filter is not None:
         narrowed = all_courses.filter(course_filter).order_by().values("centers")
-        extra["_fmin"] = Subquery(narrowed.annotate(m=Min("price_min")).values("m"))
-        extra["_fmax"] = Subquery(narrowed.annotate(m=Max("price_max")).values("m"))
+        extra["_fmin"] = Subquery(narrowed.annotate(m=Min("price")).values("m"))
+        extra["_fmax"] = Subquery(narrowed.annotate(m=Max("price")).values("m"))
         min_sources.insert(0, F("_fmin"))
         max_sources.insert(0, F("_fmax"))
 
     return Center.objects.filter(is_active=True).annotate(
         _avg=Subquery(reviews.annotate(a=Avg("rating")).values("a")),
         review_count=Coalesce(Subquery(reviews.annotate(n=Count("pk")).values("n")), 0),
-        _cmin=Subquery(courses.annotate(m=Min("price_min")).values("m")),
-        _cmax=Subquery(courses.annotate(m=Max("price_max")).values("m")),
+        _cmin=Subquery(courses.annotate(m=Min("price")).values("m")),
+        _cmax=Subquery(courses.annotate(m=Max("price")).values("m")),
         **extra,
     ).annotate(
         rating_value=Coalesce(F("_avg"), F("rating")),

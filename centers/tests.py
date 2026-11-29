@@ -83,15 +83,14 @@ class SearchAndBoundsTests(TestCase):
         cls.off = Center.objects.create(name="Hidden SAT", address="X", latitude=41.33, longitude=69.29, is_active=False)
         cls.far = Center.objects.create(name="Samarqand Edu", address="Samarqand", latitude=39.65, longitude=66.96)
         c1 = Course.objects.create(name="SAT preparation", alternative_names="Imtihonga tayyorlov",
-                                   price_min=450000, price_max=900000)
+                                   price=450000)
         c1.centers.add(cls.b, cls.off)
         c2 = Course.objects.create(name="Python Backend", alternative_names="Dasturlash",
-                                   price_min=700000, price_max=1200000)
+                                   price=700000)
         c2.centers.add(cls.a)
         c3 = Course.objects.create(
             name="General English",
-            price_min=300000,
-            price_max=500000,
+            price=300000,
             alternative_names="Ingliz tili kursi, Ingliz tili, English, Английский, Chet tillari",
         )
         c3.centers.add(cls.a, cls.far)
@@ -136,7 +135,7 @@ class SearchAndBoundsTests(TestCase):
 
     def test_price_range_and_rating(self):
         data = {c["id"]: c for c in self.client.get("/api/centers/").json()}
-        self.assertEqual((data[self.a.id]["price_min"], data[self.a.id]["price_max"]), (300000, 1200000))
+        self.assertEqual((data[self.a.id]["price_min"], data[self.a.id]["price_max"]), (300000, 700000))
         self.assertEqual(data[self.a.id]["rating"], 4.5)
         self.assertNotIn("courses", data[self.a.id])
 
