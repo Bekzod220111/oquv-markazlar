@@ -40,25 +40,65 @@ class HomeView(TemplateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["centers"] = Center.objects.filter(is_active=True).prefetch_related("subjects").order_by("-rating", "name")
-        context["subjects"] = Subject.objects.annotate(center_count=models.Count("centers", filter=Q(centers__is_active=True))).order_by("name")
         return context
 
 
 # ---------- API ----------
-def annotated_centers():
-    """Faol markazlar + hisoblangan reyting va narx oralig'i (subquery: join takrorlanmaydi)."""
+def annotated_centers(course_filter=None):
+    """Faol markazlar + hisoblangan reyting va narx oralig'i (subquery: join takrorlanmaydi).
+
+    course_filter (Q, Course maydonlari bo'yicha) berilsa, narx oralig'i faqat shu kurslardan
+    hisoblanadi (masalan qidiruvda "Ingliz tili" -> faqat ingliz tili kurslari narxi).
+    Mos kurs topilmasa (markaz faqat nomi bo'yicha topilgan bo'lsa), umumiy narx oralig'i qoladi.
+    """
     reviews = Review.objects.filter(center=OuterRef("pk")).order_by().values("center")
-    courses = Course.objects.filter(centers=OuterRef("pk")).order_by().values("centers")
+    all_courses = Course.objects.filter(centers=OuterRef("pk"))
+    courses = all_courses.order_by().values("centers")
+
+    extra = {}
+    min_sources = [F("_cmin"), F("price_min"), F("price_monthly")]
+    max_sources = [F("_cmax"), F("price_max"), F("price_monthly")]
+    if course_filter is not None:
+        narrowed = all_courses.filter(course_filter).order_by().values("centers")
+        extra["_fmin"] = Subquery(narrowed.annotate(m=Min("price_min")).values("m"))
+        extra["_fmax"] = Subquery(narrowed.annotate(m=Max("price_max")).values("m"))
+        min_sources.insert(0, F("_fmin"))
+        max_sources.insert(0, F("_fmax"))
+
     return Center.objects.filter(is_active=True).annotate(
         _avg=Subquery(reviews.annotate(a=Avg("rating")).values("a")),
         review_count=Coalesce(Subquery(reviews.annotate(n=Count("pk")).values("n")), 0),
         _cmin=Subquery(courses.annotate(m=Min("price_min")).values("m")),
         _cmax=Subquery(courses.annotate(m=Max("price_max")).values("m")),
+        **extra,
     ).annotate(
         rating_value=Coalesce(F("_avg"), F("rating")),
-        price_min_value=Coalesce(F("_cmin"), F("price_min"), F("price_monthly")),
-        price_max_value=Coalesce(F("_cmax"), F("price_max"), F("price_monthly")),
+        price_min_value=Coalesce(*min_sources),
+        price_max_value=Coalesce(*max_sources),
     )
+
+
+def search_course_filter(params):
+    """Qidiruv/filtr parametrlaridan "qaysi kurslar narxi hisoblansin" sharti (yoki None)."""
+    cond, used = Q(), False
+    q = (params.get("q") or "").strip()[:100]
+    if q:
+        ids = [
+            c.id for c in Course.objects.select_related("category")
+            if text_matches(q, c.name, c.alternative_names, c.category.name, c.category.alternative_names)
+        ]
+        if ids:
+            cond &= Q(id__in=ids)
+            used = True
+    subject = params.get("subject")
+    if subject:
+        cond &= Q(category__slug=subject)
+        used = True
+    course = params.get("course")
+    if course and course.isdigit():
+        cond &= Q(id=int(course))
+        used = True
+    return cond if used else None
 
 
 def _finish(center):
@@ -83,7 +123,7 @@ class CenterListView(generics.ListAPIView):
     MAX_RESULTS = 300
 
     def get_queryset(self):
-        return annotated_centers()
+        return annotated_centers(search_course_filter(self.request.query_params))
 
     def list(self, request, *args, **kwargs):
         qs = self.get_queryset()

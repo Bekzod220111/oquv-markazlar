@@ -30,30 +30,6 @@
 
   <section class="mb-space-lg">
     <div class="flex items-center justify-between mb-space-sm">
-      <h2 class="font-headline-sm text-headline-sm font-bold text-on-surface">Yo'nalishlar</h2>
-      <span class="font-label-sm text-label-sm text-on-surface-variant">{{ subjects.count }} ta</span>
-    </div>
-    {% if subjects %}
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        {% for subject in subjects %}
-          <a href="{% url 'map' %}?subject={{ subject.slug }}" class="p-3.5 rounded-2xl bg-surface-container-lowest shadow-sm flex items-center justify-between">
-            <div class="flex items-center gap-3">
-              <div class="w-10 h-10 rounded-xl bg-primary-container/30 flex items-center justify-center">
-                <span class="material-symbols-outlined">school</span>
-              </div>
-              <span class="font-headline-sm text-headline-sm font-bold">{{ subject.name }}</span>
-            </div>
-            <span class="material-symbols-outlined text-outline">chevron_right</span>
-          </a>
-        {% endfor %}
-      </div>
-    {% else %}
-      <p class="p-4 rounded-2xl bg-surface-container-lowest text-on-surface-variant">Hozircha yo'nalishlar mavjud emas.</p>
-    {% endif %}
-  </section>
-
-  <section class="mb-space-lg">
-    <div class="flex items-center justify-between mb-space-sm">
       <h2 class="font-headline-sm text-headline-sm font-bold text-on-surface">O'quv markazlari</h2>
       <a href="{% url 'map' %}" class="font-label-sm text-label-sm text-primary font-bold">Xaritada ko'rish</a>
     </div>
