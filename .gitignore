@@ -227,3 +227,5 @@ __marimo__/
 
 staticfiles/
 media/
+
+*.sqlite3
