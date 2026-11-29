@@ -169,14 +169,6 @@
       </div>
     {% endif %}
 
-    {% if center.subjects.all %}
-      <div class="mt-3 flex flex-wrap gap-2">
-        {% for subject in center.subjects.all %}
-          <span class="px-3 py-1 rounded-full bg-surface-container-high font-label-sm text-label-sm">{{ subject.name }}</span>
-        {% endfor %}
-      </div>
-    {% endif %}
-
     <div class="mt-5 p-4 rounded-2xl bg-surface-container-low flex items-start gap-3">
       <span class="material-symbols-outlined text-primary">location_on</span>
       <p class="font-body-md text-body-md">{{ center.address }}</p>
@@ -197,7 +189,7 @@
             <div class="p-3.5 rounded-2xl bg-surface-container-low flex items-center justify-between gap-3">
               <div class="min-w-0">
                 <div class="font-headline-sm text-headline-sm font-bold">{{ course.name }}</div>
-                {% if course.category %}<div class="font-body-sm text-body-sm text-on-surface-variant">{{ course.category.name }}{% if course.duration %} · {{ course.duration }}{% endif %}</div>{% endif %}
+                {% if course.duration %}<div class="font-body-sm text-body-sm text-on-surface-variant">{{ course.duration }}</div>{% endif %}
               </div>
               {% if course.price_min or course.price_max %}
                 <div class="text-right shrink-0 font-label-md text-label-md font-bold">

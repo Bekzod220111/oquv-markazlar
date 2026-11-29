@@ -26,7 +26,7 @@ class ImportHelperTests(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertEqual(data["website"], "https://a.uz")
         self.assertEqual((data["price_min"], data["price_max"]), (500000, 500000))
-        self.assertEqual(data["category"], "Boshqa")
+        self.assertEqual(data["course"], "IELTS")
 
     def test_errors(self):
         _, e = validate_row({"name": "", "address": "", "coordinates": ""})

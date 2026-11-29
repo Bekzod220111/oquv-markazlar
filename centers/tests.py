@@ -58,7 +58,7 @@ class ExistingCenterFunctionalityTests(TestCase):
         self.assertEqual(change_form.status_code, 200)
         self.assertNotContains(changelist, "Discover centers")
 
-    def test_admin_still_lists_course_and_subject_management(self):
+    def test_admin_lists_courses(self):
         user = get_user_model().objects.create_superuser(
             username="course-admin",
             email="courses@example.com",
@@ -66,30 +66,34 @@ class ExistingCenterFunctionalityTests(TestCase):
         )
         self.client.force_login(user)
 
-        subjects = self.client.get(reverse("admin:centers_subject_changelist"))
         courses = self.client.get(reverse("admin:centers_course_changelist"))
 
-        self.assertEqual(subjects.status_code, 200)
         self.assertEqual(courses.status_code, 200)
+
+    def test_subjects_api_route_is_removed(self):
+        self.assertEqual(self.client.get("/api/subjects/").status_code, 404)
 
 
 class SearchAndBoundsTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        from .models import Subject, Center, Course, Review
-        eng = Subject.objects.create(name="Ingliz tili", slug="ingliz-tili", alternative_names="English, Английский")
-        exam = Subject.objects.create(name="Imtihonga tayyorlov", slug="imtihon")
-        prog = Subject.objects.create(name="Dasturlash", slug="dasturlash")
+        from .models import Center, Course, Review
         cls.a = Center.objects.create(name="Najot Ta'lim", address="Toshkent", latitude=41.31, longitude=69.28)
         cls.b = Center.objects.create(name="Alpha School", address="Toshkent", latitude=41.35, longitude=69.30)
         cls.off = Center.objects.create(name="Hidden SAT", address="X", latitude=41.33, longitude=69.29, is_active=False)
         cls.far = Center.objects.create(name="Samarqand Edu", address="Samarqand", latitude=39.65, longitude=66.96)
-        c1 = Course.objects.create(name="SAT preparation", category=exam, price_min=450000, price_max=900000)
+        c1 = Course.objects.create(name="SAT preparation", alternative_names="Imtihonga tayyorlov",
+                                   price_min=450000, price_max=900000)
         c1.centers.add(cls.b, cls.off)
-        c2 = Course.objects.create(name="Python Backend", category=prog, price_min=700000, price_max=1200000)
+        c2 = Course.objects.create(name="Python Backend", alternative_names="Dasturlash",
+                                   price_min=700000, price_max=1200000)
         c2.centers.add(cls.a)
-        c3 = Course.objects.create(name="General English", category=eng, price_min=300000, price_max=500000,
-                                   alternative_names="Ingliz tili kursi")
+        c3 = Course.objects.create(
+            name="General English",
+            price_min=300000,
+            price_max=500000,
+            alternative_names="Ingliz tili kursi, Ingliz tili, English, Английский, Chet tillari",
+        )
         c3.centers.add(cls.a, cls.far)
         Review.objects.create(center=cls.a, author="A", rating=5)
         Review.objects.create(center=cls.a, author="B", rating=4)
@@ -108,7 +112,7 @@ class SearchAndBoundsTests(TestCase):
 
     def test_language_and_typos(self):
         want = {self.a.id, self.far.id}
-        for q in ["Ingliz tili", "english", "Английский", "ingliz", "inglis", "Ingliz tili kursi"]:
+        for q in ["Ingliz tili", "english", "Английский", "ingliz", "inglis", "Ingliz tili kursi", "chet tillari"]:
             self.assertEqual(self.ids(q=q), want, q)
         self.assertEqual(self.ids(q="Python"), {self.a.id})
         self.assertEqual(self.ids(q="pyton"), {self.a.id})
@@ -152,16 +156,16 @@ class SearchAndBoundsTests(TestCase):
         self.assertLessEqual(len(ctx), 2)
 
     def test_suggest_and_course_filter(self):
-        from .models import Subject
         d = self.client.get("/api/suggest/", {"q": "Подготовка к SAT"}).json()
         self.assertEqual([c["name"] for c in d["courses"]], ["SAT preparation"])
         self.assertEqual(d["courses"][0]["center_count"], 1)  # faol bo'lmagan markaz sanalmaydi
         self.assertEqual([c["id"] for c in d["centers"]], [self.b.id])
-        eng = Subject.objects.get(slug="ingliz-tili")
-        self.a.subjects.add(eng)
         d = self.client.get("/api/suggest/", {"q": "ingliz"}).json()
-        self.assertEqual(d["subjects"][0]["slug"], "ingliz-tili")
-        self.assertEqual(self.client.get("/api/suggest/", {"q": ""}).json()["courses"], [])
+        self.assertEqual([c["name"] for c in d["courses"]], ["General English"])
+        self.assertEqual(
+            set(self.client.get("/api/suggest/", {"q": ""}).json()),
+            {"courses", "centers"},
+        )
         from .models import Course
         cid = Course.objects.get(name="SAT preparation").id
         self.assertEqual(self.ids(course=cid), {self.b.id})

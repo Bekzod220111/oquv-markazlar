@@ -4,7 +4,6 @@
   var TASHKENT = [41.38, 69.29];
   var markers = {};
   var searchQuery = "";
-  var subjectSlug = new URLSearchParams(window.location.search).get("subject") || "";
   var loadTimer = null;
   var map;
   var meMarker = null;
@@ -70,15 +69,11 @@
     var rating = Number(center.rating) > 0
       ? '<div class="center-sheet__rating">★ ' + esc(Number(center.rating).toFixed(1)) + '</div>'
       : "";
-    var subjects = (center.subjects || []).map(function (subject) {
-      return subject && subject.name ? '<span class="center-sheet__chip">' + esc(subject.name) + '</span>' : "";
-    }).join("");
     var courses = (center.courses || []).map(function (course) {
       if (!course || !course.name) return "";
-      var category = course.category && course.category.name ? " · " + esc(course.category.name) : "";
       var price = coursePrice(course);
       return '<div class="center-sheet__course"><span class="center-sheet__course-name">' +
-        esc(course.name) + category + '</span>' +
+        esc(course.name) + '</span>' +
         (price ? '<span class="center-sheet__course-price">' + esc(price) + '</span>' : "") +
         '</div>';
     }).join("");
@@ -100,7 +95,6 @@
         '</div>' +
       '</div>' +
       description +
-      (subjects ? '<h3 class="center-sheet__section-title">Yo\'nalishlar</h3><div class="center-sheet__chips">' + subjects + '</div>' : "") +
       (courses ? '<h3 class="center-sheet__section-title">Kurslar</h3>' + courses : "") +
       websiteLink;
 
@@ -273,7 +267,7 @@
     var bounds = visibleBounds();
     if (!bounds) return;
     try {
-      var params = Object.assign({}, bounds, searchQuery ? { q: searchQuery } : {}, subjectSlug ? { subject: subjectSlug } : {}, courseId ? { course: courseId } : {});
+      var params = Object.assign({}, bounds, searchQuery ? { q: searchQuery } : {}, courseId ? { course: courseId } : {});
       var list = await api("centers", params);
       renderMarkers(list);
       document.getElementById("count-pill").textContent = list.length + " ta markaz";
@@ -286,7 +280,7 @@
   // Tanlangan kurs/qidiruv bo'yicha BARCHA mos markazlarni olib, xaritani ularga moslaydi
   async function applyFilter() {
     try {
-      var params = Object.assign({}, searchQuery ? { q: searchQuery } : {}, subjectSlug ? { subject: subjectSlug } : {}, courseId ? { course: courseId } : {});
+      var params = Object.assign({}, searchQuery ? { q: searchQuery } : {}, courseId ? { course: courseId } : {});
       var list = await api("centers", params);
       renderMarkers(list);
       var pill = document.getElementById("count-pill");
@@ -326,9 +320,6 @@
     (data.courses || []).forEach(function (c) {
       html += suggestRow('data-kind="course" data-id="' + esc(c.id) + '" data-name="' + esc(c.name) + '"', "school", c.name, c.center_count + " ta markaz");
     });
-    (data.subjects || []).forEach(function (s) {
-      html += suggestRow('data-kind="subject" data-slug="' + esc(s.slug) + '" data-name="' + esc(s.name) + '"', "category", s.name, "Yo'nalish · " + s.center_count + " ta markaz");
-    });
     (data.centers || []).forEach(function (c) {
       html += suggestRow('data-kind="center" data-id="' + esc(c.id) + '" data-name="' + esc(c.name) + '"', "location_on", c.name, c.address, Number(c.rating) > 0 ? "★ " + Number(c.rating).toFixed(1) : "");
     });
@@ -355,12 +346,9 @@
     document.getElementById("clear-btn").classList.add("flex");
     hideSuggest();
     courseId = "";
-    subjectSlug = "";
     searchQuery = "";
     if (kind === "course") {
       courseId = row.getAttribute("data-id");
-    } else if (kind === "subject") {
-      subjectSlug = row.getAttribute("data-slug");
     } else {
       searchQuery = name;
     }
@@ -432,7 +420,6 @@
         event.preventDefault();
         searchQuery = input.value.trim();
         courseId = "";
-        subjectSlug = "";
         hideSuggest();
         applyFilter();
       });
@@ -440,7 +427,6 @@
         input.value = "";
         searchQuery = "";
         courseId = "";
-        subjectSlug = "";
         clearBtn.classList.add("hidden");
         clearBtn.classList.remove("flex");
         hideSuggest();

@@ -1,11 +1,11 @@
-"""Ko'p tilli (uz/ru/en) qidiruv: markaz nomi, kurs, yo'nalish bo'yicha.
+"""Ko'p tilli (uz/ru/en) qidiruv: markaz va kurs nomlari bo'yicha.
 
 Qanday ishlaydi:
 1. Matn normallashtiriladi: kichik harf, apostroflar olib tashlanadi, kirill -> lotin.
 2. "Podgotovka k SAT" kabi so'rovlardan keraksiz so'zlar (stop-so'zlar) tashlanadi.
 3. Har bir so'rov so'zi markaz so'zlaridan biriga mos kelishi kerak:
    to'liq, boshi (prefiks), ichida (3+ harf) yoki xatoli yozuv (difflib >= 0.8).
-4. Indeks xotirada saqlanadi, Center/Course/Subject o'zgarganda tozalanadi.
+4. Indeks xotirada saqlanadi, Center/Course o'zgarganda tozalanadi.
 """
 import re
 import unicodedata
@@ -84,11 +84,9 @@ def _build_index():
     from .models import Center
 
     index = {}
-    qs = Center.objects.prefetch_related("subjects", "courses")
+    qs = Center.objects.prefetch_related("courses")
     for c in qs:
         parts = [c.name, c.alternative_names]
-        for s in c.subjects.all():
-            parts += [s.name, s.alternative_names]
         for course in c.courses.all():
             parts += [course.name, course.alternative_names]
         words = set()
@@ -120,7 +118,7 @@ def search_center_ids(query):
 
 
 def text_matches(query, *texts):
-    """Bitta yozuv (kurs/yo'nalish nomi) so'rovga mosmi."""
+    """Bitta yozuv so'rovga mosmi."""
     q_tokens = tokens(query, drop_stop=True) or tokens(query)
     if not q_tokens:
         return False
@@ -135,10 +133,9 @@ def invalidate(*args, **kwargs):
 
 
 def connect_signals():
-    from .models import Center, Course, Subject
+    from .models import Center, Course
 
-    for model in (Center, Course, Subject):
+    for model in (Center, Course):
         post_save.connect(invalidate, sender=model, weak=False, dispatch_uid=f"search_{model.__name__}_s")
         post_delete.connect(invalidate, sender=model, weak=False, dispatch_uid=f"search_{model.__name__}_d")
-    m2m_changed.connect(invalidate, sender=Center.subjects.through, weak=False, dispatch_uid="search_cs")
     m2m_changed.connect(invalidate, sender=Course.centers.through, weak=False, dispatch_uid="search_cc")

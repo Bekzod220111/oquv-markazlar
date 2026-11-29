@@ -4,7 +4,6 @@ import re
 
 LAT_RANGE = (37.0, 46.0)      # Uzbekistan, with a safety margin
 LON_RANGE = (55.5, 73.5)
-DEFAULT_CATEGORY = "Boshqa"
 
 
 def read_rows(path):
@@ -81,7 +80,7 @@ def validate_row(row):
         "phone": row.get("phone", ""), "website": website,
         "instagram": row.get("instagram", ""), "telegram": row.get("telegram", ""),
         "working_hours": row.get("working_hours", ""), "description": row.get("description", ""),
-        "course": course, "category": row.get("category", "") or DEFAULT_CATEGORY,
+        "course": course,
         "price_min": pmin, "price_max": pmax, "duration": row.get("duration", ""),
         "images": parse_images(row.get("images", "")),
     }

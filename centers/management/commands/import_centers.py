@@ -16,26 +16,14 @@ from pathlib import Path
 from django.core.files import File
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
-from django.utils.text import slugify
 from PIL import Image
 
 from centers.importing import read_rows, validate_row
-from centers.models import Center, CenterImage, Course, Subject
+from centers.models import Center, CenterImage, Course
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 
 CENTER_TEXT_FIELDS = ("phone", "website", "instagram", "telegram", "working_hours", "description")
-
-
-def get_subject(name):
-    subject = Subject.objects.filter(name__iexact=name).first()
-    if subject:
-        return subject
-    base = slugify(name) or "subject"
-    slug, n = base, 2
-    while Subject.objects.filter(slug=slug).exists():
-        slug, n = f"{base}-{n}", n + 1
-    return Subject.objects.create(name=name, slug=slug)
 
 
 def attach_images(center, names, images_dir, dry_run):
@@ -79,12 +67,10 @@ def save_row(d, images_dir=None, dry_run=False):
     center.save()
 
     if d["course"]:
-        subject = get_subject(d["category"])
-        center.subjects.add(subject)
         # Prices live on Course in this project, so each center gets its own Course row.
-        course = Course.objects.filter(centers=center, name__iexact=d["course"], category=subject).first()
+        course = Course.objects.filter(centers=center, name__iexact=d["course"]).first()
         if course is None:
-            course = Course.objects.create(name=d["course"], category=subject)
+            course = Course.objects.create(name=d["course"])
             course.centers.add(center)
         if d["price_min"] is not None:
             course.price_min, course.price_max = d["price_min"], d["price_max"]

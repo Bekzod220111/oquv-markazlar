@@ -8,8 +8,8 @@ from django.db import models
 from django.db.models import Avg, Count, F, Max, Min, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
 
-from .models import Subject, Center, Course, Review
-from .serializers import SubjectSerializer, CenterSerializer, CenterMapSerializer
+from .models import Center, Course, Review
+from .serializers import CenterSerializer, CenterMapSerializer
 from .filters import CenterFilter
 from .search import search_center_ids, text_matches
 from .utils import haversine
@@ -27,7 +27,7 @@ class AboutView(TemplateView):
         context = super().get_context_data(**kwargs)
         context["center"] = get_object_or_404(
             Center.objects.filter(is_active=True).prefetch_related(
-                "subjects", "courses", "images", "reviews"
+                "courses", "images", "reviews"
             ),
             pk=kwargs["pk"],
         )
@@ -39,7 +39,7 @@ class HomeView(TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["centers"] = Center.objects.filter(is_active=True).prefetch_related("subjects").order_by("-rating", "name")
+        context["centers"] = Center.objects.filter(is_active=True).order_by("-rating", "name")
         return context
 
 
@@ -84,16 +84,12 @@ def search_course_filter(params):
     q = (params.get("q") or "").strip()[:100]
     if q:
         ids = [
-            c.id for c in Course.objects.select_related("category")
-            if text_matches(q, c.name, c.alternative_names, c.category.name, c.category.alternative_names)
+            c.id for c in Course.objects.all()
+            if text_matches(q, c.name, c.alternative_names)
         ]
         if ids:
             cond &= Q(id__in=ids)
             used = True
-    subject = params.get("subject")
-    if subject:
-        cond &= Q(category__slug=subject)
-        used = True
     course = params.get("course")
     if course and course.isdigit():
         cond &= Q(id=int(course))
@@ -108,14 +104,8 @@ def _finish(center):
     return center
 
 
-class SubjectListView(generics.ListAPIView):
-    queryset = Subject.objects.all()
-    serializer_class = SubjectSerializer
-    pagination_class = None
-
-
 class CenterListView(generics.ListAPIView):
-    """Xarita ro'yxati: ?north&south&east&west&q&subject&lat&lon&sort"""
+    """Xarita ro'yxati: ?north&south&east&west&q&course&lat&lon&sort"""
     serializer_class = CenterMapSerializer
     filter_backends = [DjangoFilterBackend]
     filterset_class = CenterFilter
@@ -175,7 +165,7 @@ class CenterDetailView(generics.RetrieveAPIView):
     serializer_class = CenterSerializer
 
     def get_queryset(self):
-        return annotated_centers().prefetch_related("subjects", "courses", "courses__category", "images")
+        return annotated_centers().prefetch_related("courses", "images")
 
     def get_object(self):
         center = _finish(super().get_object())
@@ -184,24 +174,19 @@ class CenterDetailView(generics.RetrieveAPIView):
 
 
 class SuggestView(APIView):
-    """Qidiruv tagida chiqadigan takliflar: kurslar, yo'nalishlar, markazlar. ?q=sat"""
+    """Qidiruv tagida chiqadigan takliflar: kurslar va markazlar. ?q=sat"""
     LIMIT = 5
 
     def get(self, request):
         q = (request.query_params.get("q") or "").strip()[:100]
         if not q:
-            return Response({"courses": [], "subjects": [], "centers": []})
+            return Response({"courses": [], "centers": []})
 
         active = Q(centers__is_active=True)
         courses = []
         for c in Course.objects.annotate(n=Count("centers", filter=active, distinct=True)).filter(n__gt=0):
             if text_matches(q, c.name, c.alternative_names):
                 courses.append({"type": "course", "id": c.id, "name": c.name, "center_count": c.n})
-        subjects = []
-        for s in Subject.objects.annotate(n=Count("centers", filter=active, distinct=True)).filter(n__gt=0):
-            if text_matches(q, s.name, s.alternative_names):
-                subjects.append({"type": "subject", "slug": s.slug, "name": s.name, "center_count": s.n})
-
         ids = search_center_ids(q) or set()
         centers = [
             {"type": "center", "id": c.id, "name": c.name, "address": c.address,
@@ -209,5 +194,4 @@ class SuggestView(APIView):
             for c in annotated_centers().filter(pk__in=ids).order_by("-rating_value", "name")[: self.LIMIT]
         ]
         courses.sort(key=lambda x: -x["center_count"])
-        subjects.sort(key=lambda x: -x["center_count"])
-        return Response({"courses": courses[: self.LIMIT], "subjects": subjects[:3], "centers": centers})
+        return Response({"courses": courses[: self.LIMIT], "centers": centers})

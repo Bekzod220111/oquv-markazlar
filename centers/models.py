@@ -2,15 +2,6 @@ from django.db import models
 from django.core.validators import MinValueValidator, MaxValueValidator
 
 
-class Subject(models.Model):
-    name = models.CharField(max_length=100, unique=True)
-    slug = models.SlugField(unique=True)
-    alternative_names = models.TextField(blank=True, help_text="Vergul bilan: Ingliz tili, English, АНГЛИЙСКИЙ")
-
-    def __str__(self):
-        return self.name
-
-
 class Center(models.Model):
     name = models.CharField(max_length=200)
     alternative_names = models.TextField(blank=True)
@@ -32,7 +23,6 @@ class Center(models.Model):
     price_min = models.PositiveIntegerField(null=True, blank=True)
     price_max = models.PositiveIntegerField(null=True, blank=True)
     image_url = models.URLField(blank=True, help_text="Rasm havolasi (ixtiyoriy)")
-    subjects = models.ManyToManyField(Subject, related_name="centers")
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -42,7 +32,6 @@ class Center(models.Model):
 class Course(models.Model):
     name = models.CharField(max_length=200)
     alternative_names = models.TextField(blank=True)
-    category = models.ForeignKey(Subject, on_delete=models.PROTECT, related_name="courses")
     centers = models.ManyToManyField(Center, related_name="courses")
     price_min = models.PositiveIntegerField(null=True, blank=True)
     price_max = models.PositiveIntegerField(null=True, blank=True)
