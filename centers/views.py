@@ -11,7 +11,9 @@ from django.db.models.functions import Coalesce
 from .models import Center, Course, Review
 from .serializers import CenterSerializer, CenterMapSerializer
 from .filters import CenterFilter
-from .search import search_center_ids, text_matches
+from collections import Counter
+
+from .search import course_ids_for_key, normalize, search_center_ids, text_matches
 from .utils import haversine
 
 
@@ -91,8 +93,8 @@ def search_course_filter(params):
             cond &= Q(id__in=ids)
             used = True
     course = params.get("course")
-    if course and course.isdigit():
-        cond &= Q(id=int(course))
+    if course:
+        cond &= Q(id__in=course_ids_for_key(course))
         used = True
     return cond if used else None
 
@@ -183,10 +185,19 @@ class SuggestView(APIView):
             return Response({"courses": [], "centers": []})
 
         active = Q(centers__is_active=True)
-        courses = []
-        for c in Course.objects.annotate(n=Count("centers", filter=active, distinct=True)).filter(n__gt=0):
-            if text_matches(q, c.name, c.alternative_names):
-                courses.append({"type": "course", "id": c.id, "name": c.name, "center_count": c.n})
+        # Bir xil nomli kurslar (har markazda alohida qator) bitta taklifga birlashtiriladi
+        groups = {}
+        rows = Course.objects.filter(centers__is_active=True).values_list("name", "alternative_names", "centers")
+        for name, alt, center_id in rows:
+            if not text_matches(q, name, alt):
+                continue
+            g = groups.setdefault(normalize(name), {"names": Counter(), "centers": set()})
+            g["names"][name] += 1
+            g["centers"].add(center_id)
+        courses = [
+            {"type": "course", "key": key, "name": g["names"].most_common(1)[0][0], "center_count": len(g["centers"])}
+            for key, g in groups.items()
+        ]
         ids = search_center_ids(q) or set()
         centers = [
             {"type": "center", "id": c.id, "name": c.name, "address": c.address,

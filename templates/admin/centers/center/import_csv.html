@@ -1,0 +1,67 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+<div id="content-main">
+  <p>
+    Majburiy ustunlar: name, address, coordinates. Qabul qilinadigan ustunlar:
+    name, address, coordinates, phone, website, instagram, telegram, working_hours,
+    description, course, price, images.
+  </p>
+  <p>
+    Rasmlar CSV faylidagi images ustunida ko'rsatilgan fayl nomi bilan moslanadi.
+    name va address qiymatlari bir xil bo'lgan qatorlar shu markazga qo'shimcha kurslar qo'shadi.
+  </p>
+
+  <form method="post" enctype="multipart/form-data" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="errornote">{{ form.non_field_errors }}</div>
+    {% endif %}
+    <fieldset class="module aligned">
+      {% for field in form %}
+        <div class="form-row">
+          {{ field.errors }}
+          {{ field.label_tag }}
+          {{ field }}
+          {% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}
+        </div>
+      {% endfor %}
+    </fieldset>
+    <div class="submit-row">
+      <input type="submit" class="default" value="Importni boshlash">
+    </div>
+  </form>
+
+  {% if result %}
+    <div class="module">
+      <h2>Import natijasi</h2>
+      <p>
+        Yaratildi: {{ result.created }}.
+        Yangilandi: {{ result.updated }}.
+        O'tkazib yuborildi: {{ result.errors|length }}.
+      </p>
+
+      {% if result.errors %}
+        <h3>Xatolar</h3>
+        <table>
+          <thead><tr><th>Qator</th><th>Xabar</th></tr></thead>
+          <tbody>
+            {% for line, message in result.errors %}
+              <tr><td>{{ line }}</td><td>{{ message }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% endif %}
+
+      {% if result.warnings %}
+        <h3>Ogohlantirishlar</h3>
+        <ul>
+          {% for warning in result.warnings %}
+            <li>{{ warning }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

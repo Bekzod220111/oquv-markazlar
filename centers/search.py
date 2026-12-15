@@ -128,6 +128,18 @@ def text_matches(query, *texts):
     return all(any(_token_matches(q, w) for w in words) for q in q_tokens)
 
 
+def course_ids_for_key(key):
+    """Kurs nomi (normallashtirilgan kalit) bo'yicha barcha mos Course id'lari."""
+    from .models import Course
+
+    if str(key or "").isdigit():  # eski usul: to'g'ridan-to'g'ri Course id
+        return [int(key)]
+    k = normalize(key or "")
+    if not k:
+        return []
+    return [pk for pk, name in Course.objects.values_list("id", "name") if normalize(name) == k]
+
+
 def invalidate(*args, **kwargs):
     cache.delete(CACHE_KEY)
 

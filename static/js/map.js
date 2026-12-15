@@ -314,7 +314,7 @@
     var box = document.getElementById("suggest");
     var html = "";
     (data.courses || []).forEach(function (c) {
-      html += suggestRow('data-kind="course" data-id="' + esc(c.id) + '" data-name="' + esc(c.name) + '"', "school", c.name, c.center_count + " ta markaz");
+      html += suggestRow('data-kind="course" data-key="' + esc(c.key) + '" data-name="' + esc(c.name) + '"', "school", c.name, c.center_count + " ta markaz");
     });
     (data.centers || []).forEach(function (c) {
       html += suggestRow('data-kind="center" data-id="' + esc(c.id) + '" data-name="' + esc(c.name) + '"', "location_on", c.name, c.address, Number(c.rating) > 0 ? "★ " + Number(c.rating).toFixed(1) : "");
@@ -344,7 +344,7 @@
     courseId = "";
     searchQuery = "";
     if (kind === "course") {
-      courseId = row.getAttribute("data-id");
+      courseId = row.getAttribute("data-key");
     } else {
       searchQuery = name;
     }

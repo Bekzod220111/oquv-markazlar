@@ -1,4 +1,12 @@
-from django.test import TestCase
+from io import BytesIO, StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+from PIL import Image as PILImage
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
+from django.test import TestCase, override_settings
 
 # Create your tests here.
 from django.contrib.auth import get_user_model
@@ -72,6 +80,206 @@ class ExistingCenterFunctionalityTests(TestCase):
 
     def test_subjects_api_route_is_removed(self):
         self.assertEqual(self.client.get("/api/subjects/").status_code, 404)
+
+
+class CSVAdminImportTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_superuser(
+            username="csv-admin",
+            email="csv-admin@example.com",
+            password="test-password",
+        )
+        self.client.force_login(self.user)
+        self.url = reverse("admin:centers_center_import_csv")
+
+    @staticmethod
+    def csv_upload(contents, name="centers.csv"):
+        return SimpleUploadedFile(name, contents.encode("utf-8"), content_type="text/csv")
+
+    def valid_csv(self, center_name="CSV Import Center"):
+        return (
+            "name,address,coordinates,course,price,images\n"
+            f'{center_name},Tashkent,"41.3, 69.2",IELTS,500000,\n'
+        )
+
+    def test_superuser_can_open_import_page_and_changelist_shows_button(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+
+        changelist = self.client.get(reverse("admin:centers_center_changelist"))
+        self.assertEqual(changelist.status_code, 200)
+        self.assertContains(changelist, "CSV fayldan import qilish")
+        self.assertContains(changelist, f'href="{self.url}"')
+
+    def test_staff_without_add_permission_gets_forbidden(self):
+        staff_user = get_user_model().objects.create_user(
+            username="csv-staff",
+            email="csv-staff@example.com",
+            password="test-password",
+            is_staff=True,
+        )
+        self.client.force_login(staff_user)
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+
+    def test_anonymous_user_is_redirected_to_login(self):
+        self.client.logout()
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse("admin:login"), response["Location"])
+
+    def test_dry_run_shows_counts_without_saving(self):
+        response = self.client.post(
+            self.url,
+            {"csv_file": self.csv_upload(self.valid_csv()), "dry_run": "on"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["result"]["created"], 1)
+        self.assertEqual(response.context["result"]["updated"], 0)
+        self.assertEqual(
+            Center.objects.filter(name="CSV Import Center").count(),
+            0,
+        )
+
+    def test_import_saves_centers_when_dry_run_is_disabled(self):
+        response = self.client.post(
+            self.url,
+            {"csv_file": self.csv_upload(self.valid_csv("Saved CSV Center"))},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["result"]["created"], 1)
+        self.assertTrue(Center.objects.filter(name="Saved CSV Center").exists())
+
+    def test_bad_row_is_reported_and_other_rows_are_imported(self):
+        content = (
+            "name,address,coordinates,course,price,images\n"
+            ',Invalid address,"41.3, 69.2",,,\n'
+            'Valid CSV Center,Tashkent,"41.3, 69.2",IELTS,500000,\n'
+        )
+        response = self.client.post(
+            self.url,
+            {"csv_file": self.csv_upload(content)},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["result"]["errors"], [(2, "name is empty")])
+        self.assertTrue(Center.objects.filter(name="Valid CSV Center").exists())
+
+    def test_csv_extension_and_size_are_validated(self):
+        wrong_extension = self.client.post(
+            self.url,
+            {"csv_file": self.csv_upload(self.valid_csv(), "centers.txt")},
+        )
+        self.assertIn("csv_file", wrong_extension.context["form"].errors)
+
+        too_large = SimpleUploadedFile(
+            "large.csv",
+            b"x" * (2 * 1024 * 1024 + 1),
+            content_type="text/csv",
+        )
+        oversized = self.client.post(self.url, {"csv_file": too_large})
+        self.assertIn("csv_file", oversized.context["form"].errors)
+
+    def test_csv_row_limit_is_validated(self):
+        rows = ["name,address,coordinates,course,price,images"]
+        rows.extend(f"Center {i},Address,41.3 69.2,IELTS,500000," for i in range(1001))
+        response = self.client.post(
+            self.url,
+            {"csv_file": self.csv_upload("\n".join(rows))},
+        )
+        self.assertIn("1000 tadan ortiq", response.context["form"].errors["csv_file"][0])
+
+    def test_image_count_and_size_limits_are_validated(self):
+        from .forms import CSVImportForm
+
+        too_many_images = [
+            SimpleUploadedFile(f"photo-{i}.jpg", b"x", content_type="image/jpeg")
+            for i in range(51)
+        ]
+        count_form = CSVImportForm(
+            data={},
+            files={
+                "csv_file": self.csv_upload(self.valid_csv()),
+                "images": too_many_images,
+            },
+        )
+        self.assertFalse(count_form.is_valid())
+        self.assertIn("images", count_form.errors)
+
+        oversized_image = SimpleUploadedFile(
+            "large.jpg",
+            b"x" * (5 * 1024 * 1024 + 1),
+            content_type="image/jpeg",
+        )
+        size_form = CSVImportForm(
+            data={},
+            files={
+                "csv_file": self.csv_upload(self.valid_csv()),
+                "images": [oversized_image],
+            },
+        )
+        self.assertFalse(size_form.is_valid())
+        self.assertIn("images", size_form.errors)
+
+    def test_image_path_is_reduced_to_a_filename(self):
+        csv_text = (
+            "name,address,coordinates,course,price,images\n"
+            'Safe Image Center,Tashkent,"41.3, 69.2",IELTS,500000,x.jpg\n'
+        )
+        image_buffer = BytesIO()
+        PILImage.new("RGB", (1, 1)).save(image_buffer, format="JPEG")
+        image = SimpleUploadedFile("x.jpg", image_buffer.getvalue(), content_type="image/jpeg")
+        image.name = "../x.jpg"
+
+        with TemporaryDirectory() as outside_dir:
+            with patch(
+                "centers.admin.TemporaryDirectory",
+                side_effect=lambda: TemporaryDirectory(dir=outside_dir),
+            ):
+                response = self.client.post(
+                    self.url,
+                    {
+                        "csv_file": self.csv_upload(csv_text),
+                        "images": [image],
+                        "dry_run": "on",
+                    },
+                )
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.context["result"]["warnings"], [])
+            self.assertFalse((Path(outside_dir) / "x.jpg").exists())
+
+    def test_uploaded_photo_is_persisted_before_temporary_files_are_removed(self):
+        from .models import CenterImage
+
+        csv_text = (
+            "name,address,coordinates,course,price,images\n"
+            'Persisted Image Center,Tashkent,"41.3, 69.2",IELTS,500000,x.jpg\n'
+        )
+        image_buffer = BytesIO()
+        PILImage.new("RGB", (1, 1)).save(image_buffer, format="JPEG")
+        image = SimpleUploadedFile("x.jpg", image_buffer.getvalue(), content_type="image/jpeg")
+
+        with TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                response = self.client.post(
+                    self.url,
+                    {"csv_file": self.csv_upload(csv_text), "images": [image]},
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.context["result"]["warnings"], [])
+                center_image = CenterImage.objects.get(center__name="Persisted Image Center")
+                self.assertTrue((Path(media_root) / center_image.image.name).is_file())
+
+    def test_management_command_keeps_its_output(self):
+        with TemporaryDirectory() as directory:
+            csv_path = Path(directory) / "centers.csv"
+            csv_path.write_text(self.valid_csv("Command CSV Center"), encoding="utf-8")
+            output = StringIO()
+            call_command("import_centers", str(csv_path), "--dry-run", stdout=output, no_color=True)
+
+        self.assertEqual(
+            output.getvalue().strip(),
+            "DRY RUN (nothing saved): 1 created, 0 updated, 0 rows skipped.",
+        )
+        self.assertFalse(Center.objects.filter(name="Command CSV Center").exists())
 
 
 class SearchAndBoundsTests(TestCase):
