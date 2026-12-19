@@ -279,6 +279,11 @@
   @media (prefers-reduced-motion: reduce) {
     #center-sheet, #center-sheet-backdrop, #center-sheet-panel { transition-duration: 1ms; }
   }
+  @media (max-width: 767px) {
+    [class*="copyrights-pane"] {
+      bottom: 76px !important;
+    }
+  }
 </style>
 {% endblock %}
 
