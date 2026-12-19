@@ -208,29 +208,52 @@
     };
   }
 
-  function clearMarkers() {
-    Object.keys(markers).forEach(function (id) {
-      map.geoObjects.remove(markers[id]);
+  var clusterer = null;
+  var markerSigs = {};
+
+  function makeClusterer() {
+    var ClusterLayout = ymaps.templateLayoutFactory.createClass(
+      '<div class="edu-cluster">{{ properties.geoObjects.length }}</div>'
+    );
+    clusterer = new ymaps.Clusterer({
+      clusterIconLayout: ClusterLayout,
+      clusterIconShape: { type: "Circle", coordinates: [0, 0], radius: 22 },
+      clusterIconOffset: [-22, -22],
+      clusterDisableClickZoom: false,
+      clusterOpenBalloonOnClick: false,
+      groupByCoordinates: false,
+      gridSize: 110,
+      minClusterSize: 2,
+      zoomMargin: 40
     });
-    markers = {};
+    map.geoObjects.add(clusterer);
   }
 
   var PinLayout = null;
   var activeRequest = 0;
 
+  // Faqat o'zgargan markerlarni qo'shadi/olib tashlaydi (har safar hammasini qayta chizmaydi)
   function renderMarkers(list) {
-    clearMarkers();
+    if (!clusterer) makeClusterer();
     if (!PinLayout) {
       PinLayout = ymaps.templateLayoutFactory.createClass(
         '<div class="edu-pin"><div class="edu-pin__name">{{ properties.name }}</div>' +
         '<div class="edu-pin__price">{{ properties.price }}</div><span class="edu-pin__tail"></span></div>'
       );
     }
+    var keep = {};
+    var toAdd = [];
+    var toRemove = [];
     list.forEach(function (center) {
       if (!isFinite(center.latitude) || !isFinite(center.longitude)) return;
+      var price = priceText(center);
+      var sig = [center.name, price, center.latitude, center.longitude].join("|");
+      keep[center.id] = true;
+      if (markers[center.id] && markerSigs[center.id] === sig) return;
+      if (markers[center.id]) toRemove.push(markers[center.id]);
       var marker = new ymaps.Placemark(
         [center.latitude, center.longitude],
-        { hintContent: center.name, name: center.name, price: priceText(center) },
+        { hintContent: center.name, name: center.name, price: price },
         {
           iconLayout: PinLayout,
           iconOffset: [-72, -46],
@@ -242,9 +265,19 @@
       function openCenter() { showCenter(center); }
       marker.events.add("click", openCenter);
       marker.events.add("tap", openCenter);
-      map.geoObjects.add(marker);
       markers[center.id] = marker;
+      markerSigs[center.id] = sig;
+      toAdd.push(marker);
     });
+    Object.keys(markers).forEach(function (id) {
+      if (!keep[id]) {
+        toRemove.push(markers[id]);
+        delete markers[id];
+        delete markerSigs[id];
+      }
+    });
+    if (toRemove.length) clusterer.remove(toRemove);
+    if (toAdd.length) clusterer.add(toAdd);
   }
 
   // Marker bosilganda: avval ro'yxatdagi ma'lumot, so'ng to'liq ma'lumot (/api/centers/<id>/)
