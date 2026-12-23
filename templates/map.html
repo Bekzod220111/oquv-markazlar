@@ -286,7 +286,7 @@
 <!-- Yuqori panel -->
 <header class="fixed top-0 w-full z-50 pt-safe bg-surface/80 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)]">
   <div class="h-16 px-margin flex items-center justify-between">
-<a href="{% url 'home' %}" class="flex items-center gap-space-sm">
+    <a href="{% url 'home' %}" class="flex items-center gap-space-sm" aria-label="Bosh sahifa">
       <span class="w-9 h-9 rounded-full bg-primary-container text-on-primary-fixed flex items-center justify-center">
         <span class="material-symbols-outlined text-[22px]">school</span>
       </span>
@@ -294,7 +294,7 @@
         <span class="font-headline-sm text-headline-sm font-bold text-on-surface tracking-tight leading-none">EduMap</span>
         <span class="font-label-sm text-label-sm text-on-surface-variant font-medium tracking-wide">O'zbekiston</span>
       </div>
-    </div>
+    </a>
     <span id="count-pill" class="hidden font-label-md text-label-md text-on-surface bg-surface-container-lowest/90 px-3 py-1.5 rounded-full shadow-sm"></span>
   </div>
 </header>
