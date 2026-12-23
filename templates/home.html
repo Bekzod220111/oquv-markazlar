@@ -38,8 +38,8 @@
         {% for center in centers %}
           <a href="{% url 'about' center.pk %}" class="p-3.5 rounded-2xl bg-surface-container-lowest shadow-sm flex items-center gap-3">
             <div class="w-16 h-16 rounded-xl overflow-hidden bg-primary-container/30 shrink-0 flex items-center justify-center">
-              {% if center.image_url %}
-                <img src="{{ center.image_url }}" alt="{{ center.name }}" class="w-full h-full object-cover"/>
+              {% if center.cover_image %}
+                <img src="{{ center.cover_image.image.url }}" alt="{{ center.name }}" class="w-full h-full object-cover"/>
               {% else %}
                 <span class="material-symbols-outlined text-primary">school</span>
               {% endif %}
@@ -49,7 +49,15 @@
               <p class="font-body-sm text-body-sm text-on-surface-variant truncate">{{ center.address }}</p>
               <div class="flex items-center gap-2 mt-1">
                 {% if center.rating > 0 %}<span class="font-label-sm text-label-sm text-primary">★ {{ center.rating|floatformat:1 }}</span>{% endif %}
-                {% if center.price_monthly %}<span class="font-label-sm text-label-sm">{{ center.price_monthly|stringformat:"s" }} UZS/oy</span>{% endif %}
+                {% if center.price_min != None and center.price_max != None %}
+                  <span class="font-label-sm text-label-sm">
+                    {% if center.price_min == center.price_max %}{{ center.price_min }}{% else %}{{ center.price_min }} - {{ center.price_max }}{% endif %} UZS
+                  </span>
+                {% elif center.price_min != None %}
+                  <span class="font-label-sm text-label-sm">{{ center.price_min }} UZS</span>
+                {% elif center.price_max != None %}
+                  <span class="font-label-sm text-label-sm">{{ center.price_max }} UZS</span>
+                {% endif %}
               </div>
             </div>
             <span class="material-symbols-outlined text-outline">chevron_right</span>

@@ -31,8 +31,8 @@
   }
 
   function priceText(center) {
-    var min = center.price_min != null ? center.price_min : center.price_monthly;
-    var max = center.price_max != null ? center.price_max : center.price_monthly;
+    var min = center.price_min;
+    var max = center.price_max;
     if (min != null && max != null && min === max) return fullPrice(min) + " UZS";
     if (min != null && max != null) return fullPrice(min) + " - " + fullPrice(max) + " UZS";
     if (min != null) return fullPrice(min) + " UZS";

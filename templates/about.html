@@ -128,17 +128,12 @@
 </header>
 
 <main class="pb-10 bg-surface min-h-screen">
-  {% if center.image_url or center.images.all %}
+  {% if center.images.all %}
     <section class="center-carousel relative mx-auto w-full max-w-[80rem] overflow-hidden bg-black" aria-label="Markaz rasmlari">
       <div id="center-photo-gallery" class="center-carousel-track h-full" role="region" aria-label="Rasmlar karuseli" tabindex="0">
-        {% if center.image_url %}
-          <button type="button" class="center-carousel-slide center-photo-slide relative h-full snap-center bg-black" data-photo-src="{{ center.image_url }}" data-photo-alt="{{ center.name }}" aria-label="Rasmni to'liq ko'rish: {{ center.name }}">
-            <img src="{{ center.image_url }}" alt="{{ center.name }}" class="h-full w-full object-cover" loading="eager" fetchpriority="high" draggable="false"/>
-          </button>
-        {% endif %}
         {% for image in center.images.all %}
           <button type="button" class="center-carousel-slide center-photo-slide relative h-full snap-center bg-black" data-photo-src="{{ image.image.url }}" data-photo-alt="{{ image.alt|default:center.name }}" aria-label="Rasmni to'liq ko'rish: {{ image.alt|default:center.name }}">
-            {% if forloop.first and not center.image_url %}
+            {% if forloop.first %}
               <img src="{{ image.image.url }}" alt="{{ image.alt|default:center.name }}" class="h-full w-full object-cover" loading="eager" fetchpriority="high" draggable="false"/>
             {% else %}
               <img src="{{ image.image.url }}" alt="{{ image.alt|default:center.name }}" class="h-full w-full object-cover" loading="lazy" draggable="false"/>
@@ -239,10 +234,18 @@
             </section>
           {% endif %}
 
-    {% if center.price_monthly %}
+    {% if center.price_min != None or center.price_max != None %}
       <div class="mt-5 p-4 rounded-2xl bg-surface-container-low flex items-center justify-between">
-        <span class="font-body-md text-body-md text-on-surface-variant">Oylik to'lov</span>
-        <span class="font-headline-sm text-headline-sm font-bold">{{ center.price_monthly }} UZS</span>
+        <span class="font-body-md text-body-md text-on-surface-variant">Kurs narxlari</span>
+        <span class="font-headline-sm text-headline-sm font-bold">
+          {% if center.price_min != None and center.price_max != None %}
+            {% if center.price_min == center.price_max %}{{ center.price_min }}{% else %}{{ center.price_min }} - {{ center.price_max }}{% endif %}
+          {% elif center.price_min != None %}
+            {{ center.price_min }}
+          {% else %}
+            {{ center.price_max }}
+          {% endif %} UZS
+        </span>
       </div>
     {% endif %}
 
@@ -262,7 +265,7 @@
   </div>
 </main>
 
-{% if center.image_url or center.images.all %}
+{% if center.images.all %}
   <dialog id="center-photo-dialog" role="dialog" aria-modal="true" aria-label="Markaz rasmlarini ko'rish">
     <div class="flex h-full flex-col overflow-hidden bg-black">
       <header class="relative z-10 flex h-14 shrink-0 items-center justify-between px-4 pt-safe">

@@ -13,7 +13,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from .models import Center
+from .models import Center, CenterImage
 
 
 class ExistingCenterFunctionalityTests(TestCase):
@@ -352,7 +352,39 @@ class SearchAndBoundsTests(TestCase):
         self.assertEqual(len(d["courses"]), 2)
         self.assertEqual(len(d["reviews"]), 2)
         self.assertEqual(d["review_count"], 2)
+        self.assertIsNone(d["image_url"])
         self.assertEqual(self.client.get(f"/api/centers/{self.off.id}/").status_code, 404)
+
+    def test_detail_image_url_uses_first_center_image(self):
+        CenterImage.objects.create(center=self.a, image="centers/first.jpg")
+        CenterImage.objects.create(center=self.a, image="centers/second.jpg")
+
+        data = self.client.get(f"/api/centers/{self.a.id}/").json()
+
+        self.assertEqual(data["image_url"], "http://testserver/media/centers/first.jpg")
+
+    def test_home_uses_computed_rating_prices_and_cover_image(self):
+        CenterImage.objects.create(center=self.a, image="centers/cover.jpg")
+
+        response = self.client.get("/")
+
+        self.assertEqual(response.status_code, 200)
+        center = next(item for item in response.context["centers"] if item.pk == self.a.pk)
+        self.assertEqual(center.rating, 4.5)
+        self.assertEqual((center.price_min, center.price_max), (300000, 700000))
+        self.assertEqual(center.cover_image.image.name, "centers/cover.jpg")
+        self.assertEqual(next(item for item in response.context["centers"] if item.pk == self.b.pk).rating, 0)
+
+    def test_about_page_uses_computed_rating_prices_and_center_images(self):
+        CenterImage.objects.create(center=self.a, image="centers/cover.jpg")
+
+        response = self.client.get(reverse("about", args=(self.a.pk,)))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "4.5")
+        self.assertContains(response, "300000")
+        self.assertContains(response, "700000")
+        self.assertContains(response, "/media/centers/cover.jpg")
 
     def test_query_count_is_flat(self):
         self.ids(q="sat")  # cache'ni isitadi

@@ -5,10 +5,10 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from django_filters.rest_framework import DjangoFilterBackend
 from django.db import models
-from django.db.models import Avg, Count, F, Max, Min, OuterRef, Q, Subquery
+from django.db.models import Avg, Count, F, Max, Min, OuterRef, Prefetch, Q, Subquery, Value
 from django.db.models.functions import Coalesce
 
-from .models import Center, Course, Review
+from .models import Center, CenterImage, Course, Review
 from .serializers import CenterSerializer, CenterMapSerializer
 from .filters import CenterFilter
 from collections import Counter
@@ -27,12 +27,15 @@ class AboutView(TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["center"] = get_object_or_404(
-            Center.objects.filter(is_active=True).prefetch_related(
-                "courses", "images", "reviews"
+        center = get_object_or_404(
+            annotated_centers().prefetch_related(
+                "courses",
+                Prefetch("images", queryset=CenterImage.objects.order_by("pk")),
+                "reviews",
             ),
             pk=kwargs["pk"],
         )
+        context["center"] = _finish(center)
         return context
 
 
@@ -41,7 +44,14 @@ class HomeView(TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["centers"] = Center.objects.filter(is_active=True).order_by("-rating", "name")
+        centers = annotated_centers().prefetch_related(
+            Prefetch("images", queryset=CenterImage.objects.order_by("pk"))
+        ).order_by("-rating_value", "name")
+        context["centers"] = []
+        for center in centers:
+            center = _finish(center)
+            center.cover_image = next(iter(center.images.all()), None)
+            context["centers"].append(center)
         return context
 
 
@@ -58,14 +68,17 @@ def annotated_centers(course_filter=None):
     courses = all_courses.order_by().values("centers")
 
     extra = {}
-    min_sources = [F("_cmin"), F("price_min"), F("price_monthly")]
-    max_sources = [F("_cmax"), F("price_max"), F("price_monthly")]
+    min_sources = [F("_cmin")]
+    max_sources = [F("_cmax")]
     if course_filter is not None:
         narrowed = all_courses.filter(course_filter).order_by().values("centers")
         extra["_fmin"] = Subquery(narrowed.annotate(m=Min("price")).values("m"))
         extra["_fmax"] = Subquery(narrowed.annotate(m=Max("price")).values("m"))
         min_sources.insert(0, F("_fmin"))
         max_sources.insert(0, F("_fmax"))
+
+    min_value = Coalesce(*min_sources) if course_filter is not None else F("_cmin")
+    max_value = Coalesce(*max_sources) if course_filter is not None else F("_cmax")
 
     return Center.objects.filter(is_active=True).annotate(
         _avg=Subquery(reviews.annotate(a=Avg("rating")).values("a")),
@@ -74,9 +87,9 @@ def annotated_centers(course_filter=None):
         _cmax=Subquery(courses.annotate(m=Max("price")).values("m")),
         **extra,
     ).annotate(
-        rating_value=Coalesce(F("_avg"), F("rating")),
-        price_min_value=Coalesce(*min_sources),
-        price_max_value=Coalesce(*max_sources),
+        rating_value=Coalesce(F("_avg"), Value(0.0), output_field=models.FloatField()),
+        price_min_value=min_value,
+        price_max_value=max_value,
     )
 
 
@@ -167,7 +180,10 @@ class CenterDetailView(generics.RetrieveAPIView):
     serializer_class = CenterSerializer
 
     def get_queryset(self):
-        return annotated_centers().prefetch_related("courses", "images")
+        return annotated_centers().prefetch_related(
+            "courses",
+            Prefetch("images", queryset=CenterImage.objects.order_by("pk")),
+        )
 
     def get_object(self):
         center = _finish(super().get_object())

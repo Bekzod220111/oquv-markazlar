@@ -29,14 +29,13 @@ class CenterAdmin(admin.ModelAdmin):
     change_list_template = "admin/centers/center/change_list.html"
     import_template = "admin/centers/center/import_csv.html"
     inlines = [CenterImageInline, ReviewInline]
-    list_display = ("name", "address", "rating", "price_min", "price_max", "is_active")
+    list_display = ("name", "address", "is_active")
     list_editable = ("is_active",)
     search_fields = ("name", "alternative_names", "address")
     fields = (
         "name", "alternative_names", "description", "address",
         "latitude", "longitude", "phone", "email", "website", "instagram", "telegram",
-        "working_hours", "rating", "price_monthly", "price_min", "price_max",
-        "image_url", "is_active",
+        "working_hours", "is_active",
     )
 
     def get_urls(self):

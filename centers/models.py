@@ -14,15 +14,8 @@ class Center(models.Model):
     address = models.CharField(max_length=255)
     latitude = models.FloatField()
     longitude = models.FloatField()
-    rating = models.FloatField(default=0)
     is_active = models.BooleanField(default=True)
     working_hours = models.CharField(max_length=255, blank=True)
-    price_monthly = models.PositiveIntegerField(
-        null=True, blank=True, help_text="Oyiga narxi (so'm)"
-    )
-    price_min = models.PositiveIntegerField(null=True, blank=True)
-    price_max = models.PositiveIntegerField(null=True, blank=True)
-    image_url = models.URLField(blank=True, help_text="Rasm havolasi (ixtiyoriy)")
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
